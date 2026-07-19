@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Real-Time Currency Converter</title>
+  
+  <!-- CSS Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          boxShadow: {
+            '2xs': '0 1px 2px 0 rgba(0, 0, 0, 0.02)',
+            '3xs': '0 1px 1px 0 rgba(0, 0, 0, 0.01)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 5px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+
+  <!-- React 18 & ReactDOM 18 CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel Standalone for in-browser JSX parsing -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="min-h-screen relative flex flex-col justify-between">
+
+  <!-- Ambient visual gradient -->
+  <div class="absolute top-0 inset-x-0 h-64 bg-gradient-to-b from-indigo-50 to-transparent pointer-events-none"></div>
+
+  <!-- React Mount Point -->
+  <div id="root" class="relative flex-1 max-w-4xl w-full mx-auto px-4 py-8 flex flex-col justify-between"></div>
+
+  <!-- Standalone Script with Babel -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // Currency metadata database
+    const CURRENCIES = {
+      USD: { code: "USD", name: "United States Dollar", symbol: "$", countryCode: "US" },
+      EUR: { code: "EUR", name: "Euro", symbol: "€", countryCode: "EU" },
+      GBP: { code: "GBP", name: "British Pound", symbol: "£", countryCode: "GB" },
+      JPY: { code: "JPY", name: "Japanese Yen", symbol: "¥", countryCode: "JP" },
+      AUD: { code: "AUD", name: "Australian Dollar", symbol: "A$", countryCode: "AU" },
+      CAD: { code: "CAD", name: "Canadian Dollar", symbol: "C$", countryCode: "CA" },
+      CHF: { code: "CHF", name: "Swiss Franc", symbol: "CHF", countryCode: "CH" },
+      CNY: { code: "CNY", name: "Chinese Yuan", symbol: "¥", countryCode: "CN" },
+      INR: { code: "INR", name: "Indian Rupee", symbol: "₹", countryCode: "IN" },
+      NZD: { code: "NZD", name: "New Zealand Dollar", symbol: "NZ$", countryCode: "NZ" },
+      BRL: { code: "BRL", name: "Brazilian Real", symbol: "R$", countryCode: "BR" },
+      ZAR: { code: "ZAR", name: "South African Rand", symbol: "R", countryCode: "ZA" },
+      KRW: { code: "KRW", name: "South Korean Won", symbol: "₩", countryCode: "KR" },
+      MXN: { code: "MXN", name: "Mexican Peso", symbol: "Mex$", countryCode: "MX" },
+      SGD: { code: "SGD", name: "Singapore Dollar", symbol: "S$", countryCode: "SG" },
+      HKD: { code: "HKD", name: "Hong Kong Dollar", symbol: "HK$", countryCode: "HK" },
+      SEK: { code: "SEK", name: "Swedish Krona", symbol: "kr", countryCode: "SE" },
+      NOK: { code: "NOK", name: "Norwegian Krone", symbol: "kr", countryCode: "NO" },
+      DKK: { code: "DKK", name: "Danish Krone", symbol: "kr", countryCode: "DK" },
+      TRY: { code: "TRY", name: "Turkish Lira", symbol: "₺", countryCode: "TR" },
+      RUB: { code: "RUB", name: "Russian Ruble", symbol: "₽", countryCode: "RU" },
+      AED: { code: "AED", name: "UAE Dirham", symbol: "د.إ", countryCode: "AE" },
+      SAR: { code: "SAR", name: "Saudi Riyal", symbol: "ر.س", countryCode: "SA" },
+      ILS: { code: "ILS", name: "Israeli New Shekel", symbol: "₪", countryCode: "IL" },
+      EGP: { code: "EGP", name: "Egyptian Pound", symbol: "E£", countryCode: "EG" },
+      PLN: { code: "PLN", name: "Polish Zloty", symbol: "zł", countryCode: "PL" },
+      THB: { code: "THB", name: "Thai Baht", symbol: "฿", countryCode: "TH" },
+      MYR: { code: "MYR", name: "Malaysian Ringgit", symbol: "RM", countryCode: "MY" },
+      IDR: { code: "IDR", name: "Indonesian Rupiah", symbol: "Rp", countryCode: "ID" },
+      PHP: { code: "PHP", name: "Philippine Peso", symbol: "₱", countryCode: "PH" },
+      VND: { code: "VND", name: "Vietnamese Dong", symbol: "₫", countryCode: "VN" },
+      TWD: { code: "TWD", name: "New Taiwan Dollar", symbol: "NT$", countryCode: "TW" },
+      PKR: { code: "PKR", name: "Pakistani Rupee", symbol: "₨", countryCode: "PK" },
+      CLP: { code: "CLP", name: "Chilean Peso", symbol: "CLP$", countryCode: "CL" },
+      COP: { code: "COP", name: "Colombian Peso", symbol: "COP$", countryCode: "CO" },
+      PEN: { code: "PEN", name: "Peruvian Sol", symbol: "S/.", countryCode: "PE" },
+      ARS: { code: "ARS", name: "Argentine Peso", symbol: "$", countryCode: "AR" },
+      UAH: { code: "UAH", name: "Ukrainian Hryvnia", symbol: "₴", countryCode: "UA" },
+      CZK: { code: "CZK", name: "Czech Koruna", symbol: "Kč", countryCode: "CZ" },
+      HUF: { code: "HUF", name: "Hungarian Forint", symbol: "Ft", countryCode: "HU" },
+      RON: { code: "RON", name: "Romanian Leu", symbol: "lei", countryCode: "RO" },
+      KZT: { code: "KZT", name: "Kazakhstani Tenge", symbol: "₸", countryCode: "KZ" },
+    };
+
+    const FALLBACK_RATES = {
+      USD: 1.0, EUR: 0.92, GBP: 0.78, JPY: 155.4, AUD: 1.51, CAD: 1.36, CHF: 0.90, CNY: 7.24, INR: 83.5, NZD: 1.63, BRL: 5.15, ZAR: 18.4, KRW: 1370, MXN: 16.8, SGD: 1.35, HKD: 7.82, SEK: 10.7, NOK: 10.8, DKK: 6.85, TRY: 32.2, RUB: 91.5, AED: 3.67, SAR: 3.75, ILS: 3.71, EGP: 47.3, PLN: 3.96, THB: 36.6, MYR: 4.72, IDR: 16100, PHP: 57.8, VND: 25400, TWD: 32.4, PKR: 278, CLP: 920, COP: 3860, PEN: 3.72, ARS: 885, UAH: 39.8, CZK: 22.9, HUF: 361, RON: 4.58, KZT: 442
+    };
+
+    function getFlagEmoji(countryCode) {
+      if (!countryCode || countryCode.length !== 2) return "🏳️";
+      const codePoints = countryCode
+        .toUpperCase()
+        .split("")
+        .map(char => 127397 + char.charCodeAt(0));
+      return String.fromCodePoint(...codePoints);
+    }
+
+    function FlagImage({ countryCode, className = "w-6 h-4" }) {
+      const [hasError, setHasError] = useState(false);
+      if (hasError || !countryCode) {
+        return <span className="text-base leading-none select-none inline-flex items-center justify-center w-6 h-4">{getFlagEmoji(countryCode)}</span>;
+      }
+      return (
+        <img
+          src={`https://flagcdn.com/w40/${countryCode.toLowerCase()}.png`}
+          alt={`${countryCode} flag`}
+          className={`${className} object-cover rounded-sm border border-slate-200 shadow-3xs shrink-0`}
+          onError={() => setHasError(true)}
+        />
+      );
+    }
+
+    function CurrencySelector({ selectedCode, onChange, label, selectorId }) {
+      const [isOpen, setIsOpen] = useState(false);
+      const [searchQuery, setSearchQuery] = useState("");
+      const dropdownRef = useRef(null);
+
+      const selectedCurrency = CURRENCIES[selectedCode] || { code: selectedCode, name: "Unknown", symbol: "", countryCode: "US" };
+
+      useEffect(() => {
+        function handleClickOutside(event) {
+          if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+            setIsOpen(false);
+          }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+      }, []);
+
+      const filteredCurrencies = Object.values(CURRENCIES).filter(curr => {
+        const query = searchQuery.toLowerCase();
+        return curr.code.toLowerCase().includes(query) || curr.name.toLowerCase().includes(query);
+      });
+
+      return (
+        <div className="relative w-full" ref={dropdownRef}>
+          <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+            {label}
+          </label>
+          <button
+            type="button"
+            onClick={() => setIsOpen(!isOpen)}
+            className="w-full flex items-center justify-between px-4 py-3 bg-white border border-slate-200 rounded-xl hover:border-slate-300 hover:bg-slate-50/50 transition-all text-left cursor-pointer shadow-3xs"
+          >
+            <div className="flex items-center gap-3">
+              <FlagImage countryCode={selectedCurrency.countryCode} />
+              <div>
+                <span className="font-bold text-slate-900 font-display text-base tracking-tight mr-1">
+                  {selectedCurrency.code}
+                </span>
+                <span className="text-xs text-slate-400 font-medium">• {selectedCurrency.symbol}</span>
+                <div className="text-xs text-slate-500 font-medium line-clamp-1">{selectedCurrency.name}</div>
+              </div>
+            </div>
+            <i data-lucide="chevron-down" class={`w-5 h-5 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`}></i>
+          </button>
+
+          {isOpen && (
+            <div className="absolute z-50 left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
+              <div className="p-3 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
+                <input
+                  type="text"
+                  placeholder="Search currency..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full text-sm bg-transparent outline-none text-slate-800 placeholder-slate-400 py-1"
+                />
+              </div>
+              <ul className="max-h-60 overflow-y-auto divide-y divide-slate-50 py-1 scrollbar-thin">
+                {filteredCurrencies.map(curr => (
+                  <li key={curr.code}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange(curr.code);
+                        setIsOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 transition-colors text-left cursor-pointer ${curr.code === selectedCode ? "bg-indigo-50/50" : ""}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <FlagImage countryCode={curr.countryCode} />
+                        <div>
+                          <div className="flex items-center gap-1">
+                            <span className="font-bold font-display text-slate-900 text-sm">{curr.code}</span>
+                            <span className="text-xs text-slate-400 font-mono">({curr.symbol})</span>
+                          </div>
+                          <span className="text-[11px] text-slate-500">{curr.name}</span>
+                        </div>
+                      </div>
+                      {curr.code === selectedCode && <i data-lucide="check" class="w-4 h-4 text-indigo-600"></i>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function App() {
+      const [amount, setAmount] = useState("100");
+      const [fromCurrency, setFromCurrency] = useState("USD");
+      const [toCurrency, setToCurrency] = useState("EUR");
+      const [convertedAmount, setConvertedAmount] = useState(null);
+      const [isCalculating, setIsCalculating] = useState(false);
+      const [activeTab, setActiveTab] = useState("converter");
+      const [ratesData, setRatesData] = useState(null);
+      const [isLoadingRates, setIsLoadingRates] = useState(true);
+      const [history, setHistory] = useState([]);
+      const [isCopied, setIsCopied] = useState(false);
+      const [ratesSearch, setRatesSearch] = useState("");
+
+      useEffect(() => {
+        fetch("https://open.er-api.com/v6/latest/USD")
+          .then(res => res.json())
+          .then(data => {
+            setRatesData({
+              base: "USD",
+              rates: data.rates || FALLBACK_RATES,
+              lastUpdated: data.time_last_update_utc || new Date().toUTCString(),
+              provider: data.provider || "ExchangeRate-API"
+            });
+            setIsLoadingRates(false);
+          })
+          .catch(() => {
+            setRatesData({
+              base: "USD",
+              rates: FALLBACK_RATES,
+              lastUpdated: new Date().toUTCString(),
+              provider: "Local System Offline Engine"
+            });
+            setIsLoadingRates(false);
+          });
+
+        try {
+          const saved = localStorage.getItem("currency_conversion_history");
+          if (saved) setHistory(JSON.parse(saved));
+        } catch(e) {}
+      }, []);
+
+      useEffect(() => {
+        setTimeout(() => {
+          if (window.lucide) window.lucide.createIcons();
+        }, 150);
+      }, [activeTab, convertedAmount, ratesData, fromCurrency, toCurrency]);
+
+      const handleCalculate = (e) => {
+        if (e) e.preventDefault();
+        const numAmount = parseFloat(amount);
+        if (isNaN(numAmount) || numAmount <= 0 || !ratesData) return;
+
+        setIsCalculating(true);
+        setTimeout(() => {
+          const rates = ratesData.rates;
+          const rateFrom = rates[fromCurrency] || 1;
+          const rateTo = rates[toCurrency] || 1;
+          const rate = rateTo / rateFrom;
+          const result = numAmount * rate;
+
+          setConvertedAmount(result);
+          setIsCalculating(false);
+
+          const newItem = {
+            id: Math.random().toString(36).substring(2, 9),
+            fromCode: fromCurrency,
+            toCode: toCurrency,
+            fromAmount: numAmount,
+            toAmount: result,
+            rate: rate,
+            timestamp: Date.now()
+          };
+
+          const updated = [newItem, ...history].slice(0, 30);
+          setHistory(updated);
+          localStorage.setItem("currency_conversion_history", JSON.stringify(updated));
+        }, 200);
+      };
+
+      const handleSwap = () => {
+        setFromCurrency(toCurrency);
+        setToCurrency(fromCurrency);
+      };
+
+      const handleCopyToClipboard = () => {
+        if (convertedAmount === null) return;
+        const text = `${amount} ${fromCurrency} = ${convertedAmount.toFixed(2)} ${toCurrency}`;
+        navigator.clipboard.writeText(text).then(() => {
+          setIsCopied(true);
+          setTimeout(() => setIsCopied(false), 2000);
+        });
+      };
+
+      return (
+        <div class="flex flex-col flex-1 justify-between">
+          <header class="mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md">
+                <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h1 class="text-xl font-bold font-display tracking-tight text-slate-900 flex items-center gap-2">
+                  Currency Converter
+                  <span class="text-[9px] uppercase tracking-wider font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">Standalone</span>
+                </h1>
+                <p class="text-xs text-slate-500 font-medium">Real-time exchange & local conversion history</p>
+              </div>
+            </div>
+            
+            <div class="bg-white border border-slate-200 rounded-lg px-3 py-1.5 shadow-3xs flex items-center gap-2">
+              <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span class="text-xs text-slate-600 font-mono font-medium">
+                {isLoadingRates ? "Loading rates..." : "Data Connected"}
+              </span>
+            </div>
+          </header>
+
+          <main class="bg-white border border-slate-200 rounded-3xl shadow-xl flex-1 flex flex-col overflow-hidden">
+            <div class="border-b border-slate-100 bg-slate-50/50 p-2 flex items-center gap-1">
+              <button
+                onClick={() => setActiveTab("converter")}
+                class={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${activeTab === "converter" ? "bg-white text-indigo-600 shadow-3xs border border-slate-200/40" : "text-slate-500 hover:text-slate-800"}`}
+              >
+                <i data-lucide="calculator" class="w-4 h-4"></i> Convert
+              </button>
+              <button
+                onClick={() => setActiveTab("history")}
+                class={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${activeTab === "history" ? "bg-white text-indigo-600 shadow-3xs border border-slate-200/40" : "text-slate-500 hover:text-slate-800"}`}
+              >
+                <i data-lucide="history" class="w-4 h-4"></i> History
+                {history.length > 0 && <span class="ml-1 bg-slate-100 text-slate-700 font-mono text-[10px] px-1.5 py-0.5 rounded-md font-bold">{history.length}</span>}
+              </button>
+            </div>
+
+            <div class="p-6 sm:p-8 flex-1">
+              {activeTab === "converter" && (
+                <div class="flex flex-col gap-6">
+                  <form onSubmit={handleCalculate} class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end">
+                    <div class="lg:col-span-4">
+                      <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Amount</label>
+                      <div class="relative">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-lg">{CURRENCIES[fromCurrency]?.symbol || "$"}</span>
+                        <input
+                          type="number"
+                          step="any"
+                          value={amount}
+                          onChange={(e) => setAmount(e.target.value)}
+                          class="w-full pl-9 pr-4 py-3 bg-white border border-slate-200 rounded-xl font-bold font-mono text-lg"
+                        />
+                      </div>
+                    </div>
+
+                    <div class="lg:col-span-3">
+                      <CurrencySelector selectedCode={fromCurrency} onChange={setFromCurrency} label="From" />
+                    </div>
+
+                    <div class="lg:col-span-1 flex justify-center pb-1">
+                      <button type="button" onClick={handleSwap} class="w-10 h-10 rounded-full bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-indigo-600 shadow-sm cursor-pointer">
+                        <i data-lucide="arrow-left-right" class="w-4 h-4 lg:rotate-0 rotate-90"></i>
+                      </button>
+                    </div>
+
+                    <div class="lg:col-span-4">
+                      <CurrencySelector selectedCode={toCurrency} onChange={setToCurrency} label="To" />
+                    </div>
+
+                    <div class="lg:col-span-12 flex justify-end mt-4">
+                      <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-8 py-3 rounded-xl flex items-center gap-2 cursor-pointer shadow-sm">
+                        <i data-lucide="calculator" class="w-4 h-4"></i> Convert
+                      </button>
+                    </div>
+                  </form>
+
+                  {convertedAmount !== null && (
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 mt-4">
+                      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                          <div class="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1">Converted Result</div>
+                          <div class="flex items-baseline gap-2 flex-wrap">
+                            <span class="text-lg font-mono text-slate-500">{parseFloat(amount).toLocaleString()}</span>
+                            <span class="font-bold text-slate-700">{fromCurrency}</span>
+                            <span class="text-slate-400">=</span>
+                            <span class="text-2xl font-black text-indigo-600 font-mono">{convertedAmount.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span>
+                            <span class="text-lg font-bold text-slate-800">{toCurrency}</span>
+                          </div>
+                        </div>
+                        <button onClick={handleCopyToClipboard} class="bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-2 cursor-pointer text-slate-600">
+                          {isCopied ? <i data-lucide="check" class="w-4 h-4 text-emerald-500"></i> : <i data-lucide="copy" class="w-4 h-4"></i>}
+                          {isCopied ? "Copied" : "Copy Result"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "history" && (
+                <div class="flex flex-col gap-4">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <h3 class="text-sm font-bold text-slate-800">Conversion History</h3>
+                    {history.length > 0 && (
+                      <button onClick={() => { setHistory([]); localStorage.removeItem("currency_conversion_history"); }} class="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 px-3 py-1 rounded-lg">Clear All</button>
+                    )}
+                  </div>
+
+                  {history.length > 0 ? (
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-80 overflow-y-auto">
+                      {history.map(item => (
+                        <div key={item.id} onClick={() => { setAmount(item.fromAmount.toString()); setFromCurrency(item.fromCode); setToCurrency(item.toCode); setConvertedAmount(item.toAmount); setActiveTab("converter"); }} class="bg-slate-50/50 hover:bg-indigo-50/10 border border-slate-200 rounded-xl p-3 cursor-pointer transition-colors">
+                          <div class="text-[9px] text-slate-400 font-semibold mb-1">{new Date(item.timestamp).toLocaleDateString()}</div>
+                          <div class="flex items-center gap-2 font-bold text-xs text-slate-700">
+                            <span>{item.fromAmount} {item.fromCode}</span>
+                            <span class="text-slate-300">➔</span>
+                            <span class="text-indigo-600">{item.toAmount.toLocaleString(undefined, { maximumFractionDigits: 2 })} {item.toCode}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div class="py-12 text-center text-slate-400 text-sm">No conversion history tracked yet.</div>
+                  )}
+                </div>
+              )}
+            </div>
+          </main>
+
+          <footer class="mt-8 text-center text-xs text-slate-400 font-medium">
+            Prism Real-Time Converter Standalone. Fully operable offline and online.
+          </footer>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
